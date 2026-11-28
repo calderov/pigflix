@@ -33,6 +33,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   SubtitleTrack? _activeSubtitleTrack;
   List<Subtitle>? _cues;
 
+  // True once the video is initialized and ready to display/play — tracked
+  // separately from _chewieController (which, see below, is never created
+  // on iOS at all), so both platforms share one "ready" signal.
+  bool _readyToPlay = false;
+
   bool _showBackButton = true;
   Timer? _hideBackButtonTimer;
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'video player');
@@ -56,7 +61,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _requestBrowserFullscreen();
+    // On iOS this would silently fail anyway (not a direct user gesture,
+    // same reason autoplay doesn't work there either) — the browser's own
+    // native controls (see _initPlayer) are what drive fullscreen on iOS
+    // now, not this.
+    if (!_isIOS) _requestBrowserFullscreen();
     _pollUntilReady();
     _resetBackButtonTimer();
     _remoteSub = RemoteControlService.instance.commandStream.listen(
@@ -232,17 +241,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _initPlayer() async {
     final url = Uri.parse(widget.movie.streamUrl);
-    final controller = VideoPlayerController.networkUrl(url);
+    final controller = VideoPlayerController.networkUrl(
+      url,
+      // Only matters on iOS (see below) — harmless no-op elsewhere, since
+      // video_player only reads webOptions on web at all.
+      videoPlayerOptions: _isIOS
+          ? VideoPlayerOptions(
+              webOptions: VideoPlayerWebOptions(
+                controls: VideoPlayerWebOptionsControls.enabled(),
+              ),
+            )
+          : null,
+    );
     _videoController = controller;
     controller.addListener(_onVideoValueChanged);
     try {
       await controller.initialize();
       if (!mounted) return;
 
+      if (_isIOS) {
+        // No Chewie, no custom overlay at all: the browser's own native
+        // <video> controls (enabled above) drive play/pause/seek/volume
+        // directly, and native fullscreen (its own built-in button) is
+        // also the only way left on iOS to get a status-bar-free view
+        // (see fullscreen_control_web.dart) — so this hands all of that
+        // to the browser instead of us trying to orchestrate it ourselves
+        // against iOS's strict user-gesture requirements.
+        setState(() => _readyToPlay = true);
+        return;
+      }
+
       setState(() {
+        _readyToPlay = true;
         _chewieController = ChewieController(
           videoPlayerController: controller,
-          autoPlay: !_isIOS,
+          autoPlay: true,
           looping: false,
           // We already request true browser-level fullscreen ourselves (see
           // _requestBrowserFullscreen). Chewie's own fullScreenByDefault would
@@ -346,31 +379,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       autofocus: true,
                       child: _error != null
                           ? _buildError(_error!)
-                          : _chewieController == null
+                          : !_readyToPlay
                           ? _buildPreparing()
+                          : _isIOS
+                          // Bare video surface, no Chewie — the native
+                          // controls enabled in _initPlayer (play/pause/
+                          // seek/volume/fullscreen) are the entire UI here.
+                          ? AspectRatio(
+                              aspectRatio: _videoController!.value.aspectRatio,
+                              child: VideoPlayer(_videoController!),
+                            )
                           : Chewie(controller: _chewieController!),
                     ),
                   ),
-                  if (_isIOS &&
+                  if (!_isIOS &&
                       _error == null &&
-                      _chewieController != null &&
-                      _videoController != null &&
-                      !_videoController!.value.isPlaying)
-                    Center(
-                      // Add placeholder icon to capture Play/Pause taps on IOS
-                      // I've made it transparent as the player on IOS already shows an icon
-                      // of its own.
-                      child: IconButton(
-                        iconSize: 72,
-                        icon: const Icon(
-                          Icons.play_circle_fill,
-                          color: Colors.transparent,
-                        ),
-                        tooltip: 'Play',
-                        onPressed: () => _videoController!.play(),
-                      ),
-                    ),
-                  if (_error == null &&
                       _cues != null &&
                       _videoController != null)
                     _SubtitleOverlay(
