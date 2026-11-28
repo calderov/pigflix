@@ -42,13 +42,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _hideBackButtonTimer;
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'video player');
 
-  // iOS Safari blocks unmuted autoplay unless .play() happens synchronously
-  // inside the gesture that triggered it — by the time this screen's own
-  // network/status-poll/initialize() chain finishes, that's long since
-  // broken, so autoplay silently never starts (observed: the video loads
-  // fine, no error, just sits frozen). Firefox-on-iOS doesn't enforce this
-  // as strictly and already autoplays fine, so this is scoped to iOS
-  // specifically rather than disabling autoplay for every web browser.
+  // Gates the whole "skip Chewie/our overlay, use the browser's own native
+  // <video> controls" design in _initPlayer below, not just one setting —
+  // iOS WebKit (Safari and Firefox-iOS alike) both blocks unmuted autoplay
+  // unless .play() happens synchronously inside the gesture that triggered
+  // it (broken by the time this screen's own network/poll/initialize()
+  // chain finishes — the video loads fine, no error, just sits frozen) and
+  // never implemented the standard Fullscreen API, only a <video>-only one
+  // (see fullscreen_control_web.dart). Handing both play and fullscreen to
+  // the browser's own native controls sidesteps both issues at once rather
+  // than us fighting iOS's gesture requirements ourselves.
   bool get _isIOS => kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   StreamSubscription<Map<String, dynamic>>? _remoteSub;
   bool? _lastBroadcastIsPlaying;
