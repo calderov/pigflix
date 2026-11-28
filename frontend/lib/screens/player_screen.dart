@@ -283,6 +283,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           // which swallows mouse-hover events before our back-button overlay
           // ever sees them.
           allowFullScreen: false,
+          // The gear icon's options menu (playback speed) — not something
+          // we've ever used/exposed intentionally, just Chewie's own
+          // default (showOptions: true).
+          showOptions: false,
           deviceOrientationsAfterFullScreen: const [],
           materialProgressColors: ChewieProgressColors(
             playedColor: Colors.redAccent,
