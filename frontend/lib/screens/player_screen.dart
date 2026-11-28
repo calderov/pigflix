@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chewie/chewie.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -31,9 +33,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
   SubtitleTrack? _activeSubtitleTrack;
   List<Subtitle>? _cues;
 
+  // True once the video is initialized and ready to display/play — tracked
+  // separately from _chewieController (which, see below, is never created
+  // on iOS at all), so both platforms share one "ready" signal.
+  bool _readyToPlay = false;
+
   bool _showBackButton = true;
   Timer? _hideBackButtonTimer;
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'video player');
+
+  // Gates the whole "skip Chewie/our overlay, use the browser's own native
+  // <video> controls" design in _initPlayer below, not just one setting —
+  // iOS WebKit (Safari and Firefox-iOS alike) both blocks unmuted autoplay
+  // unless .play() happens synchronously inside the gesture that triggered
+  // it (broken by the time this screen's own network/poll/initialize()
+  // chain finishes — the video loads fine, no error, just sits frozen) and
+  // never implemented the standard Fullscreen API, only a <video>-only one
+  // (see fullscreen_control_web.dart). Handing both play and fullscreen to
+  // the browser's own native controls sidesteps both issues at once rather
+  // than us fighting iOS's gesture requirements ourselves.
+  bool get _isIOS => kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   StreamSubscription<Map<String, dynamic>>? _remoteSub;
   bool? _lastBroadcastIsPlaying;
 
@@ -45,7 +64,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _requestBrowserFullscreen();
+    // On iOS this would silently fail anyway (not a direct user gesture,
+    // same reason autoplay doesn't work there either) — the browser's own
+    // native controls (see _initPlayer) are what drive fullscreen on iOS
+    // now, not this.
+    if (!_isIOS) _requestBrowserFullscreen();
     _pollUntilReady();
     _resetBackButtonTimer();
     _remoteSub = RemoteControlService.instance.commandStream.listen(
@@ -217,14 +240,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _initPlayer() async {
     final url = Uri.parse(widget.movie.streamUrl);
-    final controller = VideoPlayerController.networkUrl(url);
+    final controller = VideoPlayerController.networkUrl(
+      url,
+      // Only matters on iOS (see below) — harmless no-op elsewhere, since
+      // video_player only reads webOptions on web at all.
+      videoPlayerOptions: _isIOS
+          ? VideoPlayerOptions(
+              webOptions: VideoPlayerWebOptions(
+                controls: VideoPlayerWebOptionsControls.enabled(),
+              ),
+            )
+          : null,
+    );
     _videoController = controller;
     controller.addListener(_onVideoValueChanged);
     try {
       await controller.initialize();
       if (!mounted) return;
 
+      if (_isIOS) {
+        // No Chewie, no custom overlay at all: the browser's own native
+        // <video> controls (enabled above) drive play/pause/seek/volume
+        // directly, and native fullscreen (its own built-in button) is
+        // also the only way left on iOS to get a status-bar-free view
+        // (see fullscreen_control_web.dart) — so this hands all of that
+        // to the browser instead of us trying to orchestrate it ourselves
+        // against iOS's strict user-gesture requirements.
+        setState(() => _readyToPlay = true);
+        return;
+      }
+
       setState(() {
+        _readyToPlay = true;
         _chewieController = ChewieController(
           videoPlayerController: controller,
           autoPlay: true,
@@ -235,6 +282,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           // which swallows mouse-hover events before our back-button overlay
           // ever sees them.
           allowFullScreen: false,
+          // The gear icon's options menu (playback speed) — not something
+          // we've ever used/exposed intentionally, just Chewie's own
+          // default (showOptions: true).
+          showOptions: false,
           deviceOrientationsAfterFullScreen: const [],
           materialProgressColors: ChewieProgressColors(
             playedColor: Colors.redAccent,
@@ -331,12 +382,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       autofocus: true,
                       child: _error != null
                           ? _buildError(_error!)
-                          : _chewieController == null
+                          : !_readyToPlay
                           ? _buildPreparing()
+                          : _isIOS
+                          // Bare video surface, no Chewie — the native
+                          // controls enabled in _initPlayer (play/pause/
+                          // seek/volume/fullscreen) are the entire UI here.
+                          ? AspectRatio(
+                              aspectRatio: _videoController!.value.aspectRatio,
+                              child: VideoPlayer(_videoController!),
+                            )
                           : Chewie(controller: _chewieController!),
                     ),
                   ),
-                  if (_error == null &&
+                  if (!_isIOS &&
+                      _error == null &&
                       _cues != null &&
                       _videoController != null)
                     _SubtitleOverlay(
