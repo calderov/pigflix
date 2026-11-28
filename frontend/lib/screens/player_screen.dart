@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chewie/chewie.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -34,6 +36,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _showBackButton = true;
   Timer? _hideBackButtonTimer;
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'video player');
+
+  // iOS Safari blocks unmuted autoplay unless .play() happens synchronously
+  // inside the gesture that triggered it — by the time this screen's own
+  // network/status-poll/initialize() chain finishes, that's long since
+  // broken, so autoplay silently never starts (observed: the video loads
+  // fine, no error, just sits frozen). Firefox-on-iOS doesn't enforce this
+  // as strictly and already autoplays fine, so this is scoped to iOS
+  // specifically rather than disabling autoplay for every web browser.
+  bool get _isIOS => kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   StreamSubscription<Map<String, dynamic>>? _remoteSub;
   bool? _lastBroadcastIsPlaying;
 
@@ -126,6 +137,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (isPlaying == _lastBroadcastIsPlaying) return;
     _lastBroadcastIsPlaying = isPlaying;
     RemoteControlService.instance.sendPlaybackState(isPlaying);
+    // Only on an actual play/pause transition (not every position tick) —
+    // lets the iOS "tap to play" button below hide itself once playback
+    // actually starts.
+    if (mounted) setState(() {});
   }
 
   void _seekRelative(int deltaSeconds) {
@@ -227,7 +242,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() {
         _chewieController = ChewieController(
           videoPlayerController: controller,
-          autoPlay: true,
+          autoPlay: !_isIOS,
           looping: false,
           // We already request true browser-level fullscreen ourselves (see
           // _requestBrowserFullscreen). Chewie's own fullScreenByDefault would
@@ -336,6 +351,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           : Chewie(controller: _chewieController!),
                     ),
                   ),
+                  if (_isIOS &&
+                      _error == null &&
+                      _chewieController != null &&
+                      _videoController != null &&
+                      !_videoController!.value.isPlaying)
+                    Center(
+                      child: IconButton(
+                        iconSize: 72,
+                        icon: const Icon(
+                          Icons.play_circle_fill,
+                          color: Colors.white,
+                        ),
+                        tooltip: 'Play',
+                        onPressed: () => _videoController!.play(),
+                      ),
+                    ),
                   if (_error == null &&
                       _cues != null &&
                       _videoController != null)
