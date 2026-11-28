@@ -365,15 +365,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     await _attachIOSSubtitleTracks(tracks);
   }
 
-  // Retries with a short backoff: confirmed by hand on a real device that
-  // a single attempt right after the post-frame callback isn't always
-  // enough — the platform view's actual <video> element can take a touch
-  // longer than one frame to land in the live DOM. Gives up silently
-  // after ~1.1s (observed success was well under that) rather than
-  // showing an error — losing subtitles isn't worth interrupting playback
-  // over.
+  // Retries with a backoff: confirmed by hand on a real device that a
+  // single attempt right after the post-frame callback isn't reliable —
+  // the platform view's actual <video> element can take anywhere from
+  // under 200ms to several seconds to land in the live DOM, varying by
+  // device/network conditions rather than any fixed amount. ~12.4s of
+  // total budget comfortably covers what's been observed; gives up
+  // silently past that rather than showing an error — losing subtitles
+  // isn't worth interrupting playback over.
   Future<void> _attachIOSSubtitleTracks(List<_IOSVttTrack> tracks) async {
-    const delaysMs = [0, 100, 200, 400, 800];
+    const delaysMs = [0, 200, 400, 800, 1600, 3200, 6400];
     for (final delay in delaysMs) {
       if (delay > 0) await Future.delayed(Duration(milliseconds: delay));
       if (!mounted) return;
