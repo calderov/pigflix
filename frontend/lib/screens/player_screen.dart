@@ -357,11 +357,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       _videoController != null &&
                       !_videoController!.value.isPlaying)
                     Center(
+                      // Add placeholder icon to capture Play/Pause taps on IOS
+                      // I've made it transparent as the player on IOS already shows an icon
+                      // of its own.
                       child: IconButton(
                         iconSize: 72,
                         icon: const Icon(
                           Icons.play_circle_fill,
-                          color: Colors.white,
+                          color: Colors.transparent,
                         ),
                         tooltip: 'Play',
                         onPressed: () => _videoController!.play(),

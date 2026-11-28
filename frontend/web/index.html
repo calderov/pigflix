@@ -20,9 +20,28 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A personal streaming app for a ripped DVD/Blu-ray collection.">
 
+  <!-- viewport-fit=cover is what makes env(safe-area-inset-*) report real
+       values instead of 0 once the status bar below goes translucent —
+       without it, Flutter's own Scaffold/AppBar/SafeArea insetting (which
+       reads those values via MediaQuery) can't tell it needs to leave room
+       for the status bar overlaying the content. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
   <!-- iOS meta tags & icons -->
+  <!-- apple-mobile-web-app-capable is the one iOS Safari actually reads for
+       "Add to Home Screen" standalone mode (mobile-web-app-capable below,
+       unprefixed, is the Android/Chrome equivalent — both are kept since
+       they're read by different platforms). Per Apple's own docs, the
+       status-bar-style tag below only has any effect at all once this one
+       is present. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <!-- "black-translucent" is the only one of the three valid values that
+       actually removes the solid status bar strip — it draws the status
+       icons (clock/wifi/battery) as a transparent overlay on top of the
+       app's own content instead, which is as close to "hidden" as iOS
+       allows for a home-screen web app (a true hide is iOS-native-app-only). -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Pigflix">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
