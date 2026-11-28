@@ -146,10 +146,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (isPlaying == _lastBroadcastIsPlaying) return;
     _lastBroadcastIsPlaying = isPlaying;
     RemoteControlService.instance.sendPlaybackState(isPlaying);
-    // Only on an actual play/pause transition (not every position tick) —
-    // lets the iOS "tap to play" button below hide itself once playback
-    // actually starts.
-    if (mounted) setState(() {});
   }
 
   void _seekRelative(int deltaSeconds) {

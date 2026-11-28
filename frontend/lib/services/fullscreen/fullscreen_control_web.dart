@@ -26,10 +26,8 @@ web.HTMLVideoElement? _findVideoElement() {
   return web.document.querySelector('video') as web.HTMLVideoElement?;
 }
 
-Future<bool> isFullscreenActive() async {
-  if (_isIOS) return _findVideoElement()?.webkitDisplayingFullscreen ?? false;
-  return web.document.fullscreenElement != null;
-}
+Future<bool> isFullscreenActive() async =>
+    web.document.fullscreenElement != null;
 
 void requestFullscreen() {
   if (_isIOS) {
