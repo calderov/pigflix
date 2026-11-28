@@ -12,6 +12,8 @@ import '../services/api_service.dart';
 import '../services/fullscreen/fullscreen_control.dart' as fullscreen;
 import '../services/remote_control_service.dart';
 import '../services/srt_parser.dart';
+import '../services/subtitle_track/subtitle_track_control.dart'
+    as subtitle_track;
 
 class PlayerScreen extends StatefulWidget {
   final Movie movie;
@@ -32,6 +34,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   double _transcodeProgress = 0;
   SubtitleTrack? _activeSubtitleTrack;
   List<Subtitle>? _cues;
+
+  // Blob URLs created for iOS's native <track> subtitles (see _initPlayer),
+  // tracked only so dispose() can revoke them.
+  final List<String> _iosSubtitleBlobUrls = [];
 
   // True once the video is initialized and ready to display/play — tracked
   // separately from _chewieController (which, see below, is never created
@@ -254,6 +260,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
     _videoController = controller;
     controller.addListener(_onVideoValueChanged);
+
+    // Started alongside controller.initialize() below rather than after,
+    // so the two don't serialize — subtitle files are small, but no
+    // reason to add latency waiting on them in sequence.
+    final iosSubtitlesFuture = _isIOS && widget.movie.subtitles.isNotEmpty
+        ? _fetchIOSSubtitleTracks()
+        : null;
+
     try {
       await controller.initialize();
       if (!mounted) return;
@@ -267,6 +281,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
         // to the browser instead of us trying to orchestrate it ourselves
         // against iOS's strict user-gesture requirements.
         setState(() => _readyToPlay = true);
+        // Deferred to a post-frame callback — the platform-view <video>
+        // element isn't attached to the live DOM yet at this point, only
+        // once the widget tree actually rebuilds to show it (triggered by
+        // the setState above). _attachIOSSubtitleTracks additionally
+        // retries with a short backoff: confirmed by hand on a real
+        // device that even one frame after that isn't always enough —
+        // the platform view's actual <video> element can take a little
+        // longer than that to land in the live DOM.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _attachIOSSubtitleTracksWhenReady(iosSubtitlesFuture);
+        });
         return;
       }
 
@@ -304,6 +329,66 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Failed to load video: $e');
+    }
+  }
+
+  // Fetches every subtitle track's raw .srt (same ApiService call the
+  // non-iOS path uses on demand in _selectSubtitleTrack) and converts
+  // each to WebVTT up front, since iOS attaches all of them as separate
+  // native <track> elements at once rather than one at a time. One
+  // language failing to load shouldn't break the others or the movie
+  // itself, so each fetch swallows its own error.
+  Future<List<_IOSVttTrack>> _fetchIOSSubtitleTracks() async {
+    final results = await Future.wait(
+      widget.movie.subtitles.map((track) async {
+        try {
+          final srt = await _api.fetchSubtitle(track.url);
+          return _IOSVttTrack(
+            vtt: srtToVtt(srt),
+            label: _languageLabel(track.lang),
+            langCode: track.lang ?? 'und',
+          );
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    return results.whereType<_IOSVttTrack>().toList();
+  }
+
+  Future<void> _attachIOSSubtitleTracksWhenReady(
+    Future<List<_IOSVttTrack>>? tracksFuture,
+  ) async {
+    if (tracksFuture == null) return;
+    final tracks = await tracksFuture;
+    if (!mounted || tracks.isEmpty) return;
+    await _attachIOSSubtitleTracks(tracks);
+  }
+
+  // Retries with a short backoff: confirmed by hand on a real device that
+  // a single attempt right after the post-frame callback isn't always
+  // enough — the platform view's actual <video> element can take a touch
+  // longer than one frame to land in the live DOM. Gives up silently
+  // after ~1.1s (observed success was well under that) rather than
+  // showing an error — losing subtitles isn't worth interrupting playback
+  // over.
+  Future<void> _attachIOSSubtitleTracks(List<_IOSVttTrack> tracks) async {
+    const delaysMs = [0, 100, 200, 400, 800];
+    for (final delay in delaysMs) {
+      if (delay > 0) await Future.delayed(Duration(milliseconds: delay));
+      if (!mounted) return;
+      final urls = [
+        for (final t in tracks)
+          subtitle_track.attachVttSubtitleTrack(
+            vttContent: t.vtt,
+            label: t.label,
+            langCode: t.langCode,
+          ),
+      ].whereType<String>().toList();
+      if (urls.isNotEmpty) {
+        _iosSubtitleBlobUrls.addAll(urls);
+        return;
+      }
     }
   }
 
@@ -347,6 +432,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _videoController?.removeListener(_onVideoValueChanged);
     _chewieController?.dispose();
     _videoController?.dispose();
+    for (final url in _iosSubtitleBlobUrls) {
+      subtitle_track.revokeTrackUrl(url);
+    }
     _playerFocusNode.dispose();
     super.dispose();
   }
@@ -611,6 +699,20 @@ class _SubtitleTrackButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One subtitle track already fetched and converted to WebVTT, ready to
+/// hand to subtitle_track.attachVttSubtitleTrack (see _fetchIOSSubtitleTracks).
+class _IOSVttTrack {
+  final String vtt;
+  final String label;
+  final String langCode;
+
+  _IOSVttTrack({
+    required this.vtt,
+    required this.label,
+    required this.langCode,
+  });
 }
 
 /// Best-effort display name for a subtitle filename's language suffix (e.g.

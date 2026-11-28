@@ -43,3 +43,17 @@ List<Subtitle> parseSrt(String content) {
 
   return cues;
 }
+
+final RegExp _srtTimestampComma = RegExp(r'(\d{2}:\d{2}:\d{2}),(\d{3})');
+
+/// Converts SubRip (.srt) text to WebVTT. The only two differences that
+/// matter for playback: a "WEBVTT" header, and '.' instead of ',' as the
+/// timestamp's millisecond separator — cue numbering is valid (if unused)
+/// in VTT too, so it's left as-is rather than stripped.
+String srtToVtt(String srt) {
+  final converted = srt.replaceAllMapped(
+    _srtTimestampComma,
+    (m) => '${m[1]}.${m[2]}',
+  );
+  return 'WEBVTT\n\n$converted';
+}
