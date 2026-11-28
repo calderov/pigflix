@@ -461,6 +461,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ),
                     ),
+                  // Not shown on iOS (_chewieController stays null there) —
+                  // native controls (including their own fullscreen button)
+                  // handle that instead; see _initPlayer.
+                  if (_error == null && _chewieController != null)
+                    Positioned(
+                      bottom: 16,
+                      right: 16,
+                      child: AnimatedOpacity(
+                        opacity: _showBackButton ? 1 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: IgnorePointer(
+                          ignoring: !_showBackButton,
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.fullscreen,
+                              color: Colors.white,
+                            ),
+                            tooltip: 'Toggle fullscreen',
+                            onPressed: _toggleFullscreen,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
