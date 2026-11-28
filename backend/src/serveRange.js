@@ -11,6 +11,13 @@ function serveFileWithRange(req, res, filePath, contentType) {
   if (!range) {
     res.setHeader('Content-Length', fileSize);
     res.status(200);
+    // A HEAD response must report the same headers a GET would, but never
+    // a body — raw .pipe() below doesn't know about HTTP method semantics
+    // the way res.send() does, so this has to be handled explicitly.
+    // iOS Safari's media loader is known to probe with HEAD/small-range
+    // requests more aggressively (and tolerate a malformed response far
+    // less) than most browsers before committing to playback.
+    if (req.method === 'HEAD') return res.end();
     fs.createReadStream(filePath).pipe(res);
     return;
   }
@@ -30,6 +37,7 @@ function serveFileWithRange(req, res, filePath, contentType) {
   res.status(206);
   res.setHeader('Content-Range', `bytes ${start}-${clampedEnd}/${fileSize}`);
   res.setHeader('Content-Length', chunkSize);
+  if (req.method === 'HEAD') return res.end();
   fs.createReadStream(filePath, { start, end: clampedEnd }).pipe(res);
 }
 
