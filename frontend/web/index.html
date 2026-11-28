@@ -52,6 +52,15 @@
   <link rel="manifest" href="manifest.json">
 
   <style>
+    /* Without this, the browser's default white background shows through
+       anywhere Flutter's own canvas doesn't paint — most visibly the strip
+       behind the translucent iOS status bar (see the meta tags above),
+       which otherwise renders as a solid white bar instead of blending
+       into the app's own dark background. */
+    html, body {
+      background: #111318;
+      margin: 0;
+    }
     #splash {
       position: fixed;
       inset: 0;
