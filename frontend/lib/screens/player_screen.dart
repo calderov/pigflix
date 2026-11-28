@@ -382,9 +382,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ),
                     ),
-                  if (_error == null &&
-                      _chewieController != null &&
-                      widget.movie.subtitles.isNotEmpty)
+                  if (_error == null && _chewieController != null)
                     Positioned(
                       top: 16,
                       right: 16,
@@ -393,10 +391,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         duration: const Duration(milliseconds: 200),
                         child: IgnorePointer(
                           ignoring: !_showBackButton,
-                          child: _SubtitleTrackButton(
-                            tracks: widget.movie.subtitles,
-                            active: _activeSubtitleTrack,
-                            onSelect: _selectSubtitleTrack,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (widget.movie.subtitles.isNotEmpty)
+                                _SubtitleTrackButton(
+                                  tracks: widget.movie.subtitles,
+                                  active: _activeSubtitleTrack,
+                                  onSelect: _selectSubtitleTrack,
+                                ),
+                              // The only other way to reach this is the "F"
+                              // key (see the Shortcuts binding below) — on
+                              // a touch-only device (e.g. an iPad with no
+                              // keyboard) that's unreachable, so there needs
+                              // to be an on-screen control too. Chewie's own
+                              // fullscreen button is deliberately disabled
+                              // (allowFullScreen: false above) to avoid a
+                              // second, conflicting fullscreen mechanism.
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.fullscreen,
+                                  color: Colors.white,
+                                ),
+                                tooltip: 'Toggle fullscreen',
+                                onPressed: _toggleFullscreen,
+                              ),
+                            ],
                           ),
                         ),
                       ),
