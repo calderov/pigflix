@@ -39,8 +39,6 @@ class Movie {
   final String streamUrl;
   final List<SubtitleTrack> subtitles;
   final String metadataStatus;
-  final String transcodeStatus;
-  final double transcodeProgress;
 
   Movie({
     required this.id,
@@ -55,8 +53,6 @@ class Movie {
     required this.streamUrl,
     required this.subtitles,
     required this.metadataStatus,
-    required this.transcodeStatus,
-    required this.transcodeProgress,
   });
 
   factory Movie.fromJson(Map<String, dynamic> json) {
@@ -75,8 +71,6 @@ class Movie {
           .map((t) => SubtitleTrack.fromJson(t as Map<String, dynamic>))
           .toList(),
       metadataStatus: json['metadataStatus'] as String? ?? 'pending',
-      transcodeStatus: json['transcodeStatus'] as String? ?? 'not_started',
-      transcodeProgress: (json['transcodeProgress'] as num?)?.toDouble() ?? 0,
     );
   }
 }

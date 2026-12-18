@@ -2,10 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('./db');
-const { MOVIES_DIR, METADATA_DIR, TRANSCODED_DIR, VIDEO_EXTENSIONS, ENCODE_LIBRARY } = require('./config');
+const { MOVIES_DIR, METADATA_DIR, VIDEO_EXTENSIONS } = require('./config');
 const { parseTitleAndYear } = require('./titleParser');
 const { fetchAndSaveMetadata } = require('./metadataService');
-const { ensureTranscoded } = require('./transcodeManager');
 
 function walk(dir) {
   let results = [];
@@ -29,7 +28,6 @@ function pruneMissingMovies(filesOnDisk) {
       console.log(`[scan] Removing missing movie from library: ${row.filepath}`);
       db.prepare('DELETE FROM movies WHERE id = ?').run(row.id);
       fs.rm(path.join(METADATA_DIR, row.id), { recursive: true, force: true }, () => {});
-      fs.rm(path.join(TRANSCODED_DIR, `${row.id}.mp4`), { force: true }, () => {});
     }
   }
 }
@@ -64,13 +62,9 @@ async function scanAndRegister() {
   if (newMovies.length === 0) {
     console.log('[scan] No new movies found.');
   } else {
-    // Fetch metadata sequentially (be polite to the TMDb API) and kick off
-    // transcoding for each in parallel (the transcode queue itself is serial).
+    // Fetch metadata sequentially, to be polite to the TMDb API.
     for (const movie of newMovies) {
       await fetchAndSaveMetadata(movie);
-      if (ENCODE_LIBRARY) {
-        ensureTranscoded(movie).catch(() => {}); // errors are logged/recorded by the manager
-      }
     }
   }
 

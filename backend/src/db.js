@@ -23,17 +23,20 @@ db.exec(`
     poster_path TEXT,
     backdrop_path TEXT,
     metadata_status TEXT NOT NULL DEFAULT 'pending',
-    transcode_status TEXT NOT NULL DEFAULT 'not_started',
-    transcoded_path TEXT,
     added_at TEXT NOT NULL DEFAULT (datetime('now'))
   )
 `);
 
-// Lightweight migration for columns added after the initial release.
-try {
-  db.exec('ALTER TABLE movies ADD COLUMN transcode_progress REAL NOT NULL DEFAULT 0');
-} catch (err) {
-  if (!/duplicate column name/i.test(err.message)) throw err;
+// Lightweight migration dropping columns from the now-removed
+// auto-transcode-on-demand feature — a no-op on a fresh install (where the
+// CREATE TABLE above never added them), and tolerant of running again on a
+// database that's already been migrated.
+for (const column of ['transcode_status', 'transcoded_path', 'transcode_progress']) {
+  try {
+    db.exec(`ALTER TABLE movies DROP COLUMN ${column}`);
+  } catch (err) {
+    if (!/no such column/i.test(err.message)) throw err;
+  }
 }
 
 module.exports = db;

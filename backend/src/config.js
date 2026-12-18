@@ -24,14 +24,9 @@ module.exports = {
     ? path.resolve(ROOT, process.env.MOVIES_FOLDER)
     : null,
   METADATA_DIR: path.join(ROOT, 'metadata'),
-  TRANSCODED_DIR: path.join(ROOT, 'transcoded'),
   DATA_DIR: path.join(ROOT, 'data'),
   DB_PATH: path.join(ROOT, 'data', 'pigflix.db'),
   VIDEO_EXTENSIONS: ['.mp4', '.mkv', '.avi', '.mov', '.m4v', '.wmv'],
-  // When false, skip remuxing/transcoding entirely and stream source files
-  // as-is. Anything other than the literal string 'false' is treated as
-  // enabled, so it's on by default.
-  ENCODE_LIBRARY: (process.env.ENCODE_LIBRARY || 'true').trim().toLowerCase() !== 'false',
   PAIRING_CODE_TTL_MINUTES: parseInt(process.env.PAIRING_CODE_TTL_MINUTES, 10) || 5,
   PAIRING_CODE_LENGTH: parseInt(process.env.PAIRING_CODE_LENGTH, 10) || 6,
   // How long a paired remote's session stays resumable after its connection

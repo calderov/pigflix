@@ -26,12 +26,9 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   final ApiService _api = ApiService();
-  Timer? _statusPoll;
   VideoPlayerController? _videoController;
   ChewieController? _chewieController;
   String? _error;
-  String _transcodeStatus = 'not_started';
-  double _transcodeProgress = 0;
   SubtitleTrack? _activeSubtitleTrack;
   List<Subtitle>? _cues;
 
@@ -75,7 +72,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // native controls (see _initPlayer) are what drive fullscreen on iOS
     // now, not this.
     if (!_isIOS) _requestBrowserFullscreen();
-    _pollUntilReady();
+    _initPlayer();
     _resetBackButtonTimer();
     _remoteSub = RemoteControlService.instance.commandStream.listen(
       _handleRemoteCommand,
@@ -205,42 +202,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       fullscreen.toggleFullscreen();
     } catch (_) {
       // Fullscreen requires a user gesture in some browsers; ignore if denied.
-    }
-  }
-
-  void _pollUntilReady() {
-    _checkStatus(); // fire immediately, then on an interval
-    _statusPoll = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _checkStatus(),
-    );
-  }
-
-  Future<void> _checkStatus() async {
-    try {
-      final movie = await _api.fetchMovieStatus(widget.movie.id);
-      if (!mounted) return;
-
-      if (movie.transcodeStatus == 'error') {
-        _statusPoll?.cancel();
-        setState(
-          () => _error =
-              'The backend failed to prepare this video for streaming.',
-        );
-        return;
-      }
-
-      setState(() {
-        _transcodeStatus = movie.transcodeStatus;
-        _transcodeProgress = movie.transcodeProgress;
-      });
-
-      if (movie.transcodeStatus == 'done') {
-        _statusPoll?.cancel();
-        _initPlayer();
-      }
-    } catch (e) {
-      // Transient network hiccups shouldn't kill the poll loop; keep trying.
     }
   }
 
@@ -423,7 +384,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _remoteSub?.cancel();
-    _statusPoll?.cancel();
     _hideBackButtonTimer?.cancel();
     if (!_wasFullscreenBeforePlayer) {
       try {
@@ -583,34 +543,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _buildPreparing() {
-    final isRemuxOrEncoding = _transcodeStatus == 'processing';
-    return Column(
+    return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           width: 64,
           height: 64,
-          child: CircularProgressIndicator(
-            color: Colors.redAccent,
-            value: isRemuxOrEncoding && _transcodeProgress > 0
-                ? _transcodeProgress / 100
-                : null,
-          ),
+          child: CircularProgressIndicator(color: Colors.redAccent),
         ),
-        const SizedBox(height: 16),
-        Text(
-          isRemuxOrEncoding
-              ? 'Preparing video… ${_transcodeProgress.toStringAsFixed(0)}%'
-              : 'Preparing video…',
-          style: const TextStyle(color: Colors.white70),
-        ),
-        if (isRemuxOrEncoding) ...[
-          const SizedBox(height: 4),
-          const Text(
-            'First playback of a movie can take a while.',
-            style: TextStyle(color: Colors.white38, fontSize: 12),
-          ),
-        ],
+        SizedBox(height: 16),
+        Text('Preparing video…', style: TextStyle(color: Colors.white70)),
       ],
     );
   }

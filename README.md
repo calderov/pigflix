@@ -8,7 +8,7 @@ Drop your video files into a folder and make them browsable and playable from yo
 Two independent projects in this repo:
 
 - **`backend/`** — Node.js + Express. Owns the movie library: scanning,
-  metadata, transcoding, and streaming.
+  metadata, and streaming.
 
 - **`frontend/`** — Flutter app. Grid browser + video player. Built for web
   by default — in production it's served as static files *by the backend*,
@@ -21,7 +21,6 @@ Two independent projects in this repo:
 pigflix/
 ├── backend/
 │   ├── metadata/     # per-movie info.json + poster.jpg + backdrop.jpg (generated)
-│   ├── transcoded/   # cached playback-ready .mp4 per movie (generated but optional)
 │   ├── data/         # SQLite database tracking your movies
 │   ├── src/
 │   └── index.js
@@ -43,15 +42,13 @@ filesystem. Supported movie extensions: `.mp4 .mkv .avi .mov .m4v .wmv`.
 1. On boot, the backend walks `MOVIES_FOLDER` and compares it against the
    movies in the SQLite database.
 2. For each new movie, the title and year are parsed from its filename and then searched against TMDb to fetch its metadata, cover art and background image.
-3. Files removed from the movies folder are pruned from the DB, and its metadata metadata and transcoded files removed automatically.
-4. If ENCODE_LIBRARY is set to true in the .env file the app will ensure a browser-playable files exists in `backend/transcoded/`, if not it will transcode the movies to H.264/ACC and save them on `backend/transcoded`.
+3. Files removed from the movies folder are pruned from the DB, and its metadata removed automatically.
 
 ## Setup on a new machine
 
 ### Prerequisites
 
 - **Node.js** (v20+; developed against v24)
-- **ffmpeg** and **ffprobe** on `PATH` (`ffmpeg -version` should work)
 - **Flutter SDK** (stable channel; developed against 3.44), with web support
   enabled (`flutter config --enable-web` if it isn't already)
 - A free **TMDb API key**: https://www.themoviedb.org/settings/api
@@ -96,10 +93,6 @@ The backend scans the movies folder, fetches metadata for anything new, and serv
 `http://<LAN-IP>:4000` from any browser on your network (or
 `http://localhost:4000` on the server itself).
 
-First playback of each movie triggers its one-time remux/transcode — expect
-a short wait (seconds for already-compatible files, longer for older/exotic
-codecs) before video starts.
-
 ### Checking whether it's running
 
 ```bash
@@ -109,13 +102,13 @@ curl http://localhost:4000/api/health             # should return {"status":"ok"
 ```
 
 ### Resetting to a fresh install
-To wipe the generated state (database, metadata, transcoded cache) and start
-over, **keeping** your source video files:
+To wipe the generated state (database, metadata) and start over, **keeping**
+your source video files:
 
 ```bash
 cd backend
 rm -f data/pigflix.db data/pigflix.db-wal data/pigflix.db-shm
-rm -rf metadata/* transcoded/*
+rm -rf metadata/*
 ```
 
 To also remove the source video files themselves (irreversible — only do
@@ -138,8 +131,8 @@ database changes are needed — just:
 2. Move the *contents* of the old `MOVIES_FOLDER` to the new location,
    keeping the same subfolder structure.
 3. Update `MOVIES_FOLDER` in `.env` to the new location.
-4. Restart the backend — your existing library, metadata, and transcoded
-   cache all keep working unchanged.
+4. Restart the backend — your existing library and metadata keep working
+   unchanged.
 
 ### Linux desktop client (optional)
 

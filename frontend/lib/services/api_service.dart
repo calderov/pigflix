@@ -98,16 +98,6 @@ class ApiService {
         .toList();
   }
 
-  /// Polls a single movie's metadata/transcode status. Hitting this also
-  /// kicks off transcoding on the backend if it hasn't started yet.
-  Future<Movie> fetchMovieStatus(String id) async {
-    final res = await http.get(Uri.parse('$backendUrl/api/movies/$id/status'));
-    if (res.statusCode != 200) {
-      throw Exception('Failed to load movie status (${res.statusCode})');
-    }
-    return Movie.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-  }
-
   /// Fetches the raw .srt content for a subtitle track. [url] is one of the
   /// already-resolved [SubtitleTrack.url] values from a [Movie].
   Future<String> fetchSubtitle(String url) async {
