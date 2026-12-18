@@ -3,8 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { isUtf8 } = require('buffer');
 const db = require('../db');
-const { METADATA_DIR, MOVIES_DIR, ENCODE_LIBRARY } = require('../config');
-const { ensureTranscoded } = require('../transcodeManager');
+const { METADATA_DIR, MOVIES_DIR } = require('../config');
 const { serveFileWithRange } = require('../serveRange');
 const { fetchAndSaveMetadata } = require('../metadataService');
 
@@ -70,11 +69,6 @@ function readSubtitleAsUtf8(filePath) {
 }
 
 function toPublicMovie(row) {
-  // With encoding disabled, files are served as-is with no processing step,
-  // so there's nothing to wait on: report streaming as always ready.
-  const transcodeStatus = ENCODE_LIBRARY ? row.transcode_status : 'done';
-  const transcodeProgress = ENCODE_LIBRARY ? row.transcode_progress : 100;
-
   return {
     id: row.id,
     title: row.title,
@@ -84,8 +78,6 @@ function toPublicMovie(row) {
     runtime: row.runtime,
     rating: row.rating,
     metadataStatus: row.metadata_status,
-    transcodeStatus,
-    transcodeProgress,
     posterUrl: row.poster_path ? `/api/movies/${row.id}/poster` : null,
     backdropUrl: row.backdrop_path ? `/api/movies/${row.id}/backdrop` : null,
     streamUrl: `/api/movies/${row.id}/stream`,
@@ -177,39 +169,14 @@ router.get('/:id/subtitle', (req, res) => {
   res.type('text/plain; charset=utf-8').send(readSubtitleAsUtf8(track.path));
 });
 
-// Kicks off transcoding if needed (without blocking) and reports current
-// progress, so the frontend can show a "preparing video" state instead of
-// hanging on a slow-to-respond /stream request.
-router.get('/:id/status', (req, res) => {
-  const row = db.prepare('SELECT * FROM movies WHERE id = ?').get(req.params.id);
-  if (!row) return res.status(404).json({ error: 'Movie not found' });
-
-  if (ENCODE_LIBRARY && (row.transcode_status === 'not_started' || row.transcode_status === 'error')) {
-    ensureTranscoded(row).catch(() => {}); // errors are recorded on the row itself
-  }
-
-  const fresh = db.prepare('SELECT * FROM movies WHERE id = ?').get(req.params.id);
-  res.json(toPublicMovie(fresh));
-});
-
 router.get('/:id/stream', async (req, res) => {
   const row = db.prepare('SELECT * FROM movies WHERE id = ?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Movie not found' });
 
-  if (!ENCODE_LIBRARY) {
-    const filePath = path.join(MOVIES_DIR, row.filepath);
-    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'File not found' });
-    const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
-    return serveFileWithRange(req, res, filePath, contentType);
-  }
-
-  try {
-    const filePath = await ensureTranscoded(row);
-    serveFileWithRange(req, res, filePath, 'video/mp4');
-  } catch (err) {
-    console.error(`[stream] Failed to serve "${row.filename}":`, err.message);
-    res.status(500).json({ error: 'Transcoding failed' });
-  }
+  const filePath = path.join(MOVIES_DIR, row.filepath);
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'File not found' });
+  const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+  serveFileWithRange(req, res, filePath, contentType);
 });
 
 module.exports = router;

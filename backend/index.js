@@ -1,5 +1,5 @@
 const fs = require('fs');
-const { PORT, MOVIES_DIR, METADATA_DIR, TRANSCODED_DIR } = require('./src/config');
+const { PORT, MOVIES_DIR, METADATA_DIR } = require('./src/config');
 const { createServer } = require('./src/server');
 const { scanAndRegister } = require('./src/scanner');
 
@@ -17,9 +17,7 @@ if (!fs.existsSync(MOVIES_DIR) || !fs.statSync(MOVIES_DIR).isDirectory()) {
   process.exit(1);
 }
 
-for (const dir of [METADATA_DIR, TRANSCODED_DIR]) {
-  fs.mkdirSync(dir, { recursive: true });
-}
+fs.mkdirSync(METADATA_DIR, { recursive: true });
 
 const { server } = createServer();
 
