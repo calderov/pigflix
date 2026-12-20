@@ -39,8 +39,10 @@ filesystem. Supported movie extensions: `.mp4 .mkv .avi .mov .m4v .wmv`.
 
 ## How it works
 
-1. On boot, the backend walks `MOVIES_FOLDER` and compares it against the
-   movies in the SQLite database.
+1. On boot, and then periodically (every `LIBRARY_SCAN_INTERVAL_MINUTES`,
+   default 5 — set to 0 to only scan on boot), the backend walks
+   `MOVIES_FOLDER` and compares it against the movies in the SQLite
+   database, so new files dropped in are picked up without a restart.
 2. For each new movie, the title and year are parsed from its filename and then searched against TMDb to fetch its metadata, cover art and background image.
 3. Files removed from the movies folder are pruned from the DB, and its metadata removed automatically.
 

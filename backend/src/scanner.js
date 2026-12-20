@@ -32,7 +32,25 @@ function pruneMissingMovies(filesOnDisk) {
   }
 }
 
+let scanInProgress = false;
+
+// Guards against overlapping runs: with periodic re-scanning (see index.js),
+// a scan that's still fetching TMDb metadata for several new movies could
+// otherwise still be running when the next interval fires.
 async function scanAndRegister() {
+  if (scanInProgress) {
+    console.log('[scan] Skipping — a scan is already in progress.');
+    return;
+  }
+  scanInProgress = true;
+  try {
+    await doScan();
+  } finally {
+    scanInProgress = false;
+  }
+}
+
+async function doScan() {
   // MOVIES_DIR is guaranteed to already exist by this point.
   // index.js validates it at startup before this ever runs.
   const files = walk(MOVIES_DIR);
@@ -51,8 +69,8 @@ async function scanAndRegister() {
     const id = crypto.randomUUID();
 
     db.prepare(
-      `INSERT INTO movies (id, filename, filepath, file_size, title, year, metadata_status, transcode_status)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', 'not_started')`
+      `INSERT INTO movies (id, filename, filepath, file_size, title, year, metadata_status)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending')`
     ).run(id, filename, filepath, stat.size, title, year);
 
     console.log(`[scan] Found new movie: ${filename} -> "${title}" ${year || ''}`);

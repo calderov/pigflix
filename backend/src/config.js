@@ -6,6 +6,14 @@ const ROOT = path.join(__dirname, '..');
 
 const adminPassword = process.env.ADMIN_PASSWORD || '';
 
+// Unlike `parseInt(x) || fallback`, this doesn't discard an explicit "0" —
+// needed for LIBRARY_SCAN_INTERVAL_MINUTES below, where 0 means "disabled"
+// rather than "unset".
+function intEnv(name, fallback) {
+  const parsed = parseInt(process.env[name], 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
 // MOVIES_FOLDER is required — there is no bundled default movies folder.
 // Absolute, or resolved against ROOT (not the process's CWD) if relative,
 // so behavior doesn't depend on where `node index.js` happens to be
@@ -27,6 +35,11 @@ module.exports = {
   DATA_DIR: path.join(ROOT, 'data'),
   DB_PATH: path.join(ROOT, 'data', 'pigflix.db'),
   VIDEO_EXTENSIONS: ['.mp4', '.mkv', '.avi', '.mov', '.m4v', '.wmv'],
+  // How often the movies folder is re-scanned for additions/removals after
+  // the initial startup scan, so newly dropped-in files show up without
+  // restarting the backend. 0 disables periodic re-scanning (startup-only,
+  // the old behavior). Default: 5 minutes.
+  LIBRARY_SCAN_INTERVAL_MINUTES: intEnv('LIBRARY_SCAN_INTERVAL_MINUTES', 5),
   PAIRING_CODE_TTL_MINUTES: parseInt(process.env.PAIRING_CODE_TTL_MINUTES, 10) || 5,
   PAIRING_CODE_LENGTH: parseInt(process.env.PAIRING_CODE_LENGTH, 10) || 6,
   // How long a paired remote's session stays resumable after its connection

@@ -1,5 +1,5 @@
 const fs = require('fs');
-const { PORT, MOVIES_DIR, METADATA_DIR } = require('./src/config');
+const { PORT, MOVIES_DIR, METADATA_DIR, LIBRARY_SCAN_INTERVAL_MINUTES } = require('./src/config');
 const { createServer } = require('./src/server');
 const { scanAndRegister } = require('./src/scanner');
 
@@ -24,4 +24,11 @@ const { server } = createServer();
 server.listen(PORT, () => {
   console.log(`pigflix backend listening on http://localhost:${PORT}`);
   scanAndRegister().catch((err) => console.error('[scan] Failed:', err));
+
+  if (LIBRARY_SCAN_INTERVAL_MINUTES > 0) {
+    setInterval(
+      () => scanAndRegister().catch((err) => console.error('[scan] Failed:', err)),
+      LIBRARY_SCAN_INTERVAL_MINUTES * 60 * 1000
+    );
+  }
 });
