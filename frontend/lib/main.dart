@@ -37,7 +37,7 @@ Future<void> main() async {
   // Must happen before RemoteControlService.connect()/loadConfig() below —
   // both read backendUrl/backendWsUrl immediately.
   await loadPersistedBackendUrl();
-  VideoPlayerMediaKit.ensureInitialized(linux: true);
+  VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
   RemoteControlService.instance.connect();
   loadConfig();
   runApp(const PigflixApp());

@@ -530,10 +530,12 @@ class _MovieGridScreenState extends State<MovieGridScreen> with RouteAware {
     }
   }
 
-  // The backend URL override below only makes sense for the Linux desktop
-  // build — the web build's BACKEND_URL is baked into index.html at deploy
-  // time and the companion app has its own separate pairing flow.
-  bool get _isLinuxDesktop => !kIsWeb && Platform.isLinux;
+  // The backend URL override below only makes sense for a desktop build
+  // (Linux, Windows) — the web build's BACKEND_URL is baked into
+  // index.html at deploy time and the companion app has its own separate
+  // pairing flow.
+  bool get _isDesktopClient =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
   Future<void> _openSettingsDialog() async {
     final controller = TextEditingController(text: backendUrl);
@@ -657,7 +659,7 @@ class _MovieGridScreenState extends State<MovieGridScreen> with RouteAware {
                             setState(() => _moviesFuture = _load()),
                       ),
                     ),
-                    if (_isLinuxDesktop)
+                    if (_isDesktopClient)
                       ExcludeFocusTraversal(
                         child: IconButton(
                           icon: const Icon(Icons.settings),

@@ -6,11 +6,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-/// Disk cache for poster/backdrop images — Linux desktop client only (the
-/// Settings/backend-URL-override feature this mirrors is Linux-only for the
-/// same reason: web/companion don't need it). Everything here is a no-op
-/// off-Linux, so callers can call it unconditionally and fall back to
-/// plain network loading.
+/// Disk cache for poster/backdrop images — desktop clients only (Linux,
+/// Windows; the Settings/backend-URL-override feature this mirrors is
+/// desktop-only for the same reason: web/companion don't need it).
+/// Everything here is a no-op elsewhere, so callers can call it
+/// unconditionally and fall back to plain network loading.
 ///
 /// Poster/backdrop URLs are stable per movie (`/api/movies/:id/poster`,
 /// see backend/src/routes/movies.js) — the only thing that ever changes
@@ -20,7 +20,8 @@ import 'package:path_provider/path_provider.dart';
 class ImageDiskCache {
   ImageDiskCache._();
 
-  static bool get _enabled => !kIsWeb && Platform.isLinux;
+  static bool get _enabled =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
   // Dedupes concurrent cache-miss downloads of the same URL (e.g. a grid
   // tile and a just-opened detail screen both wanting the same poster at
