@@ -1,0 +1,4 @@
+# Flutter regenerates these with LF line endings on every build. Keep them LF
+# on all platforms so Git on Windows doesn't list them as modified.
+frontend/**/generated_plugin* text eol=lf
+frontend/macos/Flutter/GeneratedPluginRegistrant.swift text eol=lf
