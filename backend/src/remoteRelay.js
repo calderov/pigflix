@@ -192,6 +192,13 @@ function handleRemoteMessage(ws, msg) {
 
 function attachRemoteRelay(wss) {
   wss.on('connection', (ws, req) => {
+    // Without a listener, an invalid frame's 'error' event would be thrown
+    // and crash the whole backend. `ws` closes the connection itself, so the
+    // 'close' handlers below still do the cleanup.
+    ws.on('error', (err) => {
+      console.warn('[remoteRelay] Connection error:', err.message);
+    });
+
     // Heartbeat state for the interval below — a connection that doesn't
     // pong back within one interval is presumed dead and terminated, which
     // fires its 'close' handler and releases displaySocket/remoteSocket so
@@ -234,6 +241,9 @@ function attachRemoteRelay(wss) {
         console.warn('[remoteRelay] Ignoring malformed message:', raw.toString());
         return;
       }
+      // Valid JSON isn't necessarily an object (e.g. `null`), and the
+      // handlers below read properties off it.
+      if (msg === null || typeof msg !== 'object') return;
 
       if (role === 'display') {
         handleDisplayMessage(ws, msg);
