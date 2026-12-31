@@ -50,8 +50,8 @@ filesystem. Supported movie extensions: `.mp4 .mkv .avi .mov .m4v .wmv`.
 
 ### Prerequisites
 
-- **Node.js** (v20+; developed against v24)
-- **Flutter SDK** (stable channel; developed against 3.44), with web support
+- **Node.js** (v22+; developed against v24)
+- **Flutter SDK** (stable channel; 3.47 or later), with web support
   enabled (`flutter config --enable-web` if it isn't already)
 - A free **TMDb API key**: https://www.themoviedb.org/settings/api
 
@@ -242,8 +242,9 @@ toolchain, which isn't available when cross-compiling from Linux or macOS.
 
 **Extra prerequisites:**
 
-- **Visual Studio 2022** (the free Community edition works) with the
-  **"Desktop development with C++"** workload selected during install —
+- **Visual Studio 2022** (the free Community edition works) or just the
+  **Build Tools for Visual Studio 2022** (no IDE, smaller download), with
+  the **"Desktop development with C++"** workload selected during install —
   this is what actually provides the MSVC compiler Flutter's Windows build
   needs, not Visual Studio itself.
 - Enable the Windows desktop target once:
