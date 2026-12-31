@@ -50,8 +50,8 @@ filesystem. Supported movie extensions: `.mp4 .mkv .avi .mov .m4v .wmv`.
 
 ### Prerequisites
 
-- **Node.js** (v20+; developed against v24)
-- **Flutter SDK** (stable channel; developed against 3.44), with web support
+- **Node.js** (v22+; developed against v24)
+- **Flutter SDK** (stable channel; 3.47 or later), with web support
   enabled (`flutter config --enable-web` if it isn't already)
 - A free **TMDb API key**: https://www.themoviedb.org/settings/api
 
@@ -232,6 +232,48 @@ it'll only work for people on that same LAN:
 ```bash
 ./flatpak/build.sh --bundle --dart-define=BACKEND_URL=http://<LAN-IP>:4000
 ```
+
+### Windows desktop client (optional)
+
+Same idea as the Linux desktop client above — a native Windows `.exe` that
+talks to the same backend, built from the same `frontend/` project. Has to
+be built *on Windows itself*: Flutter's Windows target needs the MSVC
+toolchain, which isn't available when cross-compiling from Linux or macOS.
+
+**Extra prerequisites:**
+
+- **Visual Studio 2022** (the free Community edition works) or just the
+  **Build Tools for Visual Studio 2022** (no IDE, smaller download), with
+  the **"Desktop development with C++"** workload selected during install —
+  this is what actually provides the MSVC compiler Flutter's Windows build
+  needs, not Visual Studio itself.
+- Enable the Windows desktop target once:
+  ```powershell
+  flutter config --enable-windows-desktop
+  ```
+
+**Build** (from a PowerShell or Command Prompt):
+
+```powershell
+cd frontend
+flutter pub get
+flutter build windows --release --dart-define=BACKEND_URL=http://<LAN-IP>:4000
+```
+
+**Run:**
+
+```powershell
+.\build\windows\x64\runner\Release\pigflix.exe
+```
+
+The `Release` folder is self-contained — copy the whole folder if you want
+to run it from somewhere else (it includes the DLLs it needs, including
+the media_kit/libmpv video backend, since the official `video_player`
+plugin has no native Windows backend either, same reason the Linux build
+needs `media_kit`).
+
+Fullscreen (`F11`, from any screen) and the Settings dialog (backend URL
+override) work the same way as on the Linux desktop client.
 
 ### Admin mode
 The lock button next to "refresh library" on the grid screen prompts for
